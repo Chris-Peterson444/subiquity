@@ -92,8 +92,9 @@ parts:
       PACKAGED_VERSION="$(git describe --long --abbrev=9 --match=[0-9][0-9]*)"
       sed -e "s,@@PACKAGED_VERSION@@,$PACKAGED_VERSION,g" -i curtin/version.py
     override-build: &pyinstall |
-      # We install without dependencies because all dependencies come from
-      # archive packages.
+      # We install without dependencies or build isolation because all
+      # dependencies come from archive packages. Disable index access to
+      # ensure pip does not download build dependencies from PyPI.
       # XXX: On core22, running `pip3 install --prefix xxx` does not do the
       # right thing. The package ends up installed in xxx/local and the modules
       # get installed to dist-packages instead of site-packages.
@@ -105,6 +106,7 @@ parts:
 
     build-packages:
       - python3-pip
+      - python3-setuptools
 
     organize:
       lib/python*/site-packages/usr/lib/curtin: usr/lib/
@@ -121,6 +123,7 @@ parts:
       - gettext
       - lsb-release
       - python3-pip
+      - python3-setuptools
 
     stage-packages:
       # This list includes the dependencies for curtin and probert as well,
@@ -246,11 +249,13 @@ parts:
     source: https://github.com/canonical/probert.git
     source-type: git
     source-commit: "7aa6d895446b8639492e548eb0e3df822d74bb2e"
+    source-depth: 1
 
     override-build: *pyinstall
 
     build-packages:
       - python3-pip
+      - python3-setuptools
 
   management-script:
     plugin: nil

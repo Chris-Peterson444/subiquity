@@ -48,12 +48,14 @@ class VM:
         memory_GiB=4,
         disk_sizes_GiB=[10],
         cloud_config=None,
+        qemu_commandlines: list[str] | None = None,
     ):
         self.vmm = vmm
         self.firmware = firmware
         self.memory_GiB = memory_GiB
         self.disk_sizes_GiB = disk_sizes_GiB
         self.cloud_config = cloud_config
+        self.qemu_commandlines = qemu_commandlines if qemu_commandlines is not None else []
         self.parent_tempdir = vmm.tempdir
         self.live_boot = True
         self.ip = None
@@ -206,6 +208,8 @@ class VM:
 
         cmd = [
             "virt-install",
+            "--connect",
+            "qemu:///session",
             "--os-variant",
             "ubuntu-lts-latest",
             "--name",
@@ -221,6 +225,7 @@ class VM:
             "--extra-args",
             "autoinstall",
             "--noautoconsole",
+            *self.qemu_commandlines,
         ]
         if self.firmware == Firmware.UEFI:
             # secure boot, on by default, ignores the kernel from --location
@@ -273,10 +278,17 @@ class VM:
                 _virsh(["destroy", self.domain], check=False)
 
             finally:
+                # --storage vda, not --remove-all-storage: the test ISO
+                # is attached to the domain as a read-only cdrom and
+                # lives in the default pool, and --remove-all-storage
+                # removes every pool-backed disk source - cdroms
+                # included.  Deleting only the VM's own disk keeps the
+                # shared ISO usable for the rest of the suite.
                 undefine = [
                     "undefine",
                     self.domain,
-                    "--remove-all-storage",
+                    "--storage",
+                    "vda",
                     "--nvram",
                 ]
                 _virsh(undefine, stdout=DEVNULL)
@@ -508,4 +520,4 @@ def _runcmd(cmd, check=True, **kwargs) -> CompletedProcess:
 
 
 def _virsh(cmd, **kwargs):
-    return _runcmd(["virsh", "--connect", "qemu:///system"] + cmd, **kwargs)
+    return _runcmd(["virsh", "--connect", "qemu:///session"] + cmd, **kwargs)
